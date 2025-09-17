@@ -11,10 +11,18 @@
 
 ## Getting Started
 
-Build from source:
+Clone and build from GitHub:
 
 ```bash
+git clone git@github.com:sven-borkert/healthcheck-proxy.git
+cd healthcheck-proxy
 go build ./cmd/healthcheck-proxy
+```
+
+Alternatively, install a tagged release directly:
+
+```bash
+go install github.com/sven-borkert/healthcheck-proxy/cmd/healthcheck-proxy@v0.0.1
 ```
 
 Run the proxy:
