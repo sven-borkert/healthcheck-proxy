@@ -1,0 +1,27 @@
+# Binaries
+/healthcheck-proxy
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Build and test artifacts
+*.test
+*.out
+coverage*.txt
+*.coverprofile
+
+# Go build caches
+/gocache/
+/.gocache/
+/.gomodcache/
+
+# Temporary files
+*.tmp
+*.swp
+
+# IDE/editor
+.vscode/
+.idea/
+.DS_Store
