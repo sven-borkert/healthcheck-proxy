@@ -159,7 +159,7 @@ type controller struct {
 func (c *controller) Run(ctx context.Context) error {
 	ticker := time.NewTicker(c.cfg.interval)
 	defer ticker.Stop()
-	defer c.closeListenerLocked()
+	defer c.closeListener()
 
 	if err := c.evaluate(ctx); err != nil {
 		fmt.Fprintf(os.Stderr, "initial probe failed: %v\n", err)
@@ -189,20 +189,20 @@ func (c *controller) applyState(ctx context.Context, up bool) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	if up {
-		if err := c.openListenerLocked(ctx); err != nil {
-			return fmt.Errorf("opening proxy listener: %w", err)
-		}
-	} else {
-		c.closeListenerLocked()
-	}
-
 	if c.metrics != nil {
 		if up {
 			c.metrics.portUp.Set(1)
 		} else {
 			c.metrics.portUp.Set(0)
 		}
+	}
+
+	if up {
+		if err := c.openListenerLocked(ctx); err != nil {
+			return fmt.Errorf("opening proxy listener: %w", err)
+		}
+	} else {
+		c.closeListenerLocked()
 	}
 
 	if c.stateKnown && c.currentUp == up {
@@ -243,6 +243,23 @@ func (c *controller) openListenerLocked(ctx context.Context) error {
 	return nil
 }
 
+func (c *controller) closeListener() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.closeListenerLocked()
+}
+
+// discardListener tears down ln if it is still the active listener, so a later
+// probe cycle reopens it.
+func (c *controller) discardListener(ln net.Listener) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.listener != ln {
+		return
+	}
+	c.closeListenerLocked()
+}
+
 func (c *controller) closeListenerLocked() {
 	if c.listener == nil {
 		return
@@ -268,6 +285,8 @@ func (c *controller) acceptLoop(ctx context.Context, ln net.Listener) {
 				time.Sleep(50 * time.Millisecond)
 				continue
 			}
+			fmt.Fprintf(os.Stderr, "accept error on port %d: %v\n", c.cfg.listenPort, err)
+			c.discardListener(ln)
 			return
 		}
 		c.trackConnection(conn)
@@ -349,10 +368,8 @@ func (p *commandProbe) Check(ctx context.Context, port int) (bool, error) {
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		var exitErr *exec.ExitError
-		if errors.As(err, &exitErr) {
-			if len(bytes.TrimSpace(output)) == 0 && len(bytes.TrimSpace(exitErr.Stderr)) == 0 {
-				return false, nil
-			}
+		if errors.As(err, &exitErr) && len(bytes.TrimSpace(output)) == 0 {
+			return false, nil
 		}
 		return false, fmt.Errorf("%s %s failed: %w", p.name, strings.Join(args, " "), err)
 	}
@@ -459,8 +476,12 @@ func newNetstatProbe() (*commandProbe, error) {
 }
 
 func portInLine(line string, port int) bool {
-	line = strings.ReplaceAll(line, " ", "")
 	colon := fmt.Sprintf(":%d", port)
 	dot := fmt.Sprintf(".%d", port)
-	return strings.Contains(line, colon) || strings.Contains(line, dot)
+	for _, field := range strings.Fields(line) {
+		if strings.HasSuffix(field, colon) || strings.HasSuffix(field, dot) {
+			return true
+		}
+	}
+	return false
 }
