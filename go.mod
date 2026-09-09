@@ -1,4 +1,4 @@
-module healthcheck-proxy
+module github.com/sven-borkert/healthcheck-proxy
 
 go 1.21
 
