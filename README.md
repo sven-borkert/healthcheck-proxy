@@ -74,4 +74,8 @@ The project tracks dependencies via Go modules; run `go mod tidy` after updating
 
 ## License
 
-MIT (to be confirmed by the project owner).
+Copyright 2026 Sven Borkert
+
+Licensed under the Apache License, Version 2.0. You may obtain a copy of the
+License in [LICENSE](LICENSE) or at
+<https://www.apache.org/licenses/LICENSE-2.0>.
